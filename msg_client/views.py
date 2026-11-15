@@ -11,14 +11,14 @@ from users.mixins import ManagerMixin, OwnerOnlyMixin
 # Create your views here.
 #Clients
 class ClientListView(ManagerMixin, ListView):
-    owner = 'created_by'
     perms = ('msg_client.view_all_clients',)
     model = Client
     template_name = 'client/list.html'
     context_object_name = 'clients'
 
-class ClientDetailView(LoginRequiredMixin, DetailView):
+class ClientDetailView(ManagerMixin, DetailView):
     model = Client
+    perms = ('msg_client.view_all_clients',)
     template_name = 'client/detail.html'
     context_object_name = 'client'
 
@@ -45,13 +45,15 @@ class ClientDeleteView(OwnerOnlyMixin, DeleteView):
 
 
 #Messages
-class MessageListView(LoginRequiredMixin, ListView):
+class MessageListView(ManagerMixin, ListView):
     model = Message
+    perms = ('msg_client.view_all_messages',)
     template_name = 'message/list.html'
     context_object_name = 'messages'
 
-class MessageDetailView(LoginRequiredMixin, DetailView):
+class MessageDetailView(ManagerMixin, DetailView):
     model = Message
+    perms = ('msg_client.view_all_messages',)
     template_name = 'message/detail.html'
     context_object_name = 'message'
 
@@ -61,13 +63,17 @@ class MessageCreateView(LoginRequiredMixin, CreateView):
     template_name = 'message/create.html'
     success_url = reverse_lazy('msg_client:message_list')
 
-class MessageUpdateView(LoginRequiredMixin, UpdateView):
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        return super().form_valid(form)
+
+class MessageUpdateView(OwnerOnlyMixin, UpdateView):
     model = Message
     form_class = MessageForm
     template_name = 'message/update.html'
     context_object_name = 'message'
 
-class MessageDeleteView(LoginRequiredMixin, DeleteView):
+class MessageDeleteView(OwnerOnlyMixin, DeleteView):
     model = Message
     template_name = 'message/delete.html'
     success_url = reverse_lazy('msg_client:message_list')

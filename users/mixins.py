@@ -6,7 +6,7 @@ from .models import CustomUser
 
 class OwnerOnlyMixin(LoginRequiredMixin):
     """Пускает к объекту только его владельца. Чужие записи — 403."""
-    owner_lookup = 'created_by'  # поле модели, где лежит владелец
+    owner = 'created_by'  # поле модели, где лежит владелец
 
     def get_object(self, queryset=None):
         obj = get_object_or_404(self.model.objects, pk=self.kwargs['pk'])
@@ -14,7 +14,7 @@ class OwnerOnlyMixin(LoginRequiredMixin):
         if self.request.user.is_superuser:
             return obj
 
-        if getattr(obj, self.owner_lookup) != self.request.user:
+        if getattr(obj, self.owner) != self.request.user:
             raise PermissionDenied
 
         return obj
@@ -32,7 +32,22 @@ class ManagerMixin(LoginRequiredMixin):
             return qs
 
         if self.perms:
-            if all(user.has_perms(perm) for perm in self.perms):
+            if all(user.has_perm(perm) for perm in self.perms):
                 return qs
 
         return qs.filter(**{self.owner: user})
+
+    def get_object(self, queryset=None):
+        obj = get_object_or_404(self.model.objects, pk=self.kwargs['pk'])
+
+        if self.request.user.is_superuser:
+            return obj
+
+        if self.perms:
+            if all(self.user.has_perm(perm) for perm in self.perms):
+                return obj
+
+        if getattr(obj, self.owner) != self.request.user:
+            raise PermissionDenied
+
+        return obj

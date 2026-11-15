@@ -31,11 +31,11 @@ class Home(TemplateView):
 
 
 #Mailing Send
-class MailingSend(LoginRequiredMixin, View):
+class MailingSend(OwnerOnlyMixin, View):
 
     def post(self, request, **kwargs):
         pk = kwargs['pk']
-        mailing: Mailing = get_object_or_404(Mailing, pk=pk)
+        mailing = super().get_object()
 
         outcome = send_mailing(mailing)
 
@@ -55,11 +55,25 @@ class MailingSend(LoginRequiredMixin, View):
 
         return redirect('send_track:mailing_detail', pk=pk)
 
+class MailingSendAll(OwnerOnlyMixin, View):
 
-class MailingSendAll(LoginRequiredMixin, View):
+    @staticmethod
+    def _is_superuser(mailings, user):
+        if user.is_superuser:
+            return mailings
+        return mailings.filter(created_by=user)
 
     def post(self, request, **kwargs):
-        outcome = send_active_mailings()
+        now = timezone.now()
+        mailings = Mailing.objects.filter(
+        start_time__lte=now,
+        end_time__gte=now,
+        is_active=True,
+        ).prefetch_related('recipients')
+
+        mailings = self._is_superuser(mailings, request.user)
+
+        outcome = send_active_mailings(mailings)
         if outcome['processed'] == 0:
             messages.info(request, 'Активных рассылок сейчас нет.')
         elif outcome['failed'] == 0:
@@ -83,7 +97,7 @@ class MailingDisableView(ManagerMixin, View):
     perms = ('send_track.disable_mailing',)
 
     def post(self, request, pk):
-        mailing = get_object_or_404(Mailing, pk=pk)
+        mailing = super().get_queryset().filter(pk=pk)
 
         if not request.user.has_perm('send_track.disable_mailing'):
             messages.error(request, 'У вас нет прав на отключение рассылок.')
@@ -117,7 +131,7 @@ class MailingUpdate(OwnerOnlyMixin, UpdateView):
     context_object_name = 'mailing'
     success_url = reverse_lazy('send_track:mailing_list')
 
-class MailingDetail(LoginRequiredMixin, DetailView):
+class MailingDetail(ManagerMixin, DetailView):
     model = Mailing
     template_name = 'mailing/detail.html'
     context_object_name = 'mailing'
@@ -155,12 +169,15 @@ class MailingList(ManagerMixin, ListView):
 
 
 #MailingAttempt Data
-class MailingAttemptDetail(LoginRequiredMixin, DetailView):
+class MailingAttemptDetail(ManagerMixin, DetailView):
+    owner = 'mailing__created_by'
+    perms = ('send_track.view_all_mailingattempts',)
     model = MailingAttempt
     template_name = 'mailing_attempt/detail.html'
     context_object_name = 'attempt'
 
-class MailingAttemptDelete(LoginRequiredMixin, DeleteView):
+class MailingAttemptDelete(OwnerOnlyMixin, DeleteView):
+    owner = 'mailing__created_by'
     model = MailingAttempt
     template_name = 'mailing_attempt/delete.html'
     context_object_name = 'mailing_attempt'

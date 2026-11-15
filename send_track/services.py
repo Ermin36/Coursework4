@@ -62,7 +62,7 @@ def send_mailing(mailing):
     return {'sent': sent, 'failed': failed, 'skipped': None}
 
 
-def send_active_mailings():
+def send_active_mailings(mailings):
     """
     Отправляет письма по всем активным рассылкам.
     Подходит и для кнопки «Отправить все», и для периодического запуска
@@ -70,13 +70,6 @@ def send_active_mailings():
 
     Возвращает сводку: {'processed': 3, 'sent': 12, 'failed': 2, 'skipped': 1}
     """
-    now = timezone.now()
-
-    mailings = Mailing.objects.filter(
-        start_time__lte=now,
-        end_time__gte=now,
-        is_active=True,
-    ).prefetch_related('recipients')
 
     result = {'processed': 0, 'sent': 0, 'failed': 0, 'skipped': 0}
 
