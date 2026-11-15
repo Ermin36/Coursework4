@@ -9,6 +9,7 @@ MANAGER_PERMISSIONS = [
     'view_all_mailings',
     'disable_mailing',
     'view_all_mailingattempts',
+    'view_all_messages'
 ]
 
 
