@@ -6,6 +6,9 @@ from django.views.generic import ListView, TemplateView, CreateView, UpdateView,
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.decorators.cache import cache_page
+from django.utils.decorators import method_decorator
+from django.core.cache import cache
 
 from msg_client.models import Client
 from users.mixins import ManagerMixin, OwnerOnlyMixin
@@ -15,6 +18,7 @@ from .services import send_mailing, send_active_mailings
 
 # Create your views here.
 
+@method_decorator(cache_page(60), name='dispatch')
 class Home(TemplateView):
     template_name = 'home.html'
 
@@ -145,8 +149,15 @@ class MailingDetail(ManagerMixin, DetailView):
         context = super().get_context_data(**kwargs)
         mailing = self.get_object()
 
-        context['total_attempts'] = mailing.attempts.count()
-        context['success_attempts'] = mailing.attempts.filter(status='ok').count()
+        key = f'mailing:{mailing.pk}'
+
+        stats: dict | None = cache.get_or_set(key, lambda :{
+            'total_attempts': mailing.attempts.count(),
+            'success_attempts': mailing.attempts.filter(status='ok').count()
+        }, 120)
+
+        if stats:
+            context.update(stats)
         return context
 
 class MailingDelete(OwnerOnlyMixin, DeleteView):
